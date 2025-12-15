@@ -1,0 +1,228 @@
+# 合同履行PRD模板
+# 基于"三个驱动"思想设计
+
+product_name: "合同履约管理系统"
+description: "用于管理合同履约流程的工作流系统"
+
+# 1. 数据驱动（数据库层）
+entities:
+  - name: Contract
+    description: "合同实体"
+    fields:
+      - name: id
+        type: string
+        description: "合同ID"
+        required: true
+      - name: customer
+        type: string
+        description: "客户名称"
+        required: true
+      - name: amount
+        type: number
+        description: "合同金额"
+        required: true
+      - name: effective_date
+        type: date
+        description: "生效日期"
+        required: true
+      - name: status
+        type: string
+        description: "合同状态"
+        required: true
+
+  - name: Fulfillment
+    description: "履约单实体"
+    fields:
+      - name: id
+        type: string
+        description: "履约单ID"
+        required: true
+      - name: contract_id
+        type: string
+        description: "关联合同ID"
+        required: true
+      - name: type
+        type: string
+        description: "履约类型（付款/交付）"
+        required: true
+      - name: status
+        type: string
+        description: "履约状态"
+        required: true
+      - name: approver_id
+        type: string
+        description: "审批人ID"
+        required: false
+      - name: attachments
+        type: array
+        description: "附件列表"
+        required: false
+
+  - name: ApprovalLog
+    description: "审批日志"
+    fields:
+      - name: id
+        type: string
+        description: "日志ID"
+        required: true
+      - name: fulfillment_id
+        type: string
+        description: "关联履约单ID"
+        required: true
+      - name: approver_id
+        type: string
+        description: "审批人ID"
+        required: true
+      - name: action
+        type: string
+        description: "操作（批准/拒绝）"
+        required: true
+      - name: comment
+        type: string
+        description: "审批意见"
+        required: false
+      - name: created_at
+        type: datetime
+        description: "创建时间"
+        required: true
+
+# 2. API驱动（后端层）
+apis:
+  - name: create_fulfillment
+    method: POST
+    path: "/fulfillments"
+    description: "创建履约申请"
+    input:
+      contract_id: string
+      type: string
+      attachments: array
+    triggers:
+      - "state_change:pending_approval"
+    permissions:
+      - "合同负责人"
+
+  - name: approve_fulfillment
+    method: PATCH
+    path: "/fulfillments/{id}/approve"
+    description: "审批履约申请"
+    input:
+      comment: string
+    triggers:
+      - "state_change:approved"
+    permissions:
+      - "审批人"
+
+  - name: reject_fulfillment
+    method: PATCH
+    path: "/fulfillments/{id}/reject"
+    description: "拒绝履约申请"
+    input:
+      comment: string
+    triggers:
+      - "state_change:rejected"
+    permissions:
+      - "审批人"
+
+  - name: get_fulfillment_list
+    method: GET
+    path: "/fulfillments"
+    description: "获取履约单列表"
+    output:
+      items: array
+      total: number
+    permissions:
+      - "合同负责人"
+      - "审批人"
+
+  - name: get_fulfillment_detail
+    method: GET
+    path: "/fulfillments/{id}"
+    description: "获取履约单详情"
+    permissions:
+      - "合同负责人"
+      - "审批人"
+
+# 3. 事件驱动（前端层）
+ui_events:
+  - page: "fulfillment_form"
+    description: "履约申请页面"
+    events:
+      - "点击提交按钮 → 调用create_fulfillment API → 跳转到详情页"
+      - "选择合同 → 加载合同信息"
+      - "上传附件 → 预览附件列表"
+
+  - page: "fulfillment_list"
+    description: "履约单列表页面"
+    events:
+      - "收到WebSocket通知 → 刷新列表"
+      - "点击审批按钮 → 弹出审批弹窗"
+      - "点击详情 → 跳转到详情页"
+
+  - page: "fulfillment_detail"
+    description: "履约单详情页面"
+    events:
+      - "状态变更 → 高亮显示最新状态"
+      - "点击审批 → 弹出审批弹窗"
+      - "查看审批历史 → 展开审批日志"
+
+  - page: "approval_modal"
+    description: "审批弹窗"
+    events:
+      - "点击批准 → 调用approve_fulfillment API → 关闭弹窗 → 刷新列表"
+      - "点击拒绝 → 调用reject_fulfillment API → 关闭弹窗 → 刷新列表"
+
+# 数据关系
+data_relations:
+  - "Contract 1 → N Fulfillment"
+  - "Fulfillment 1 → N ApprovalLog"
+
+# 状态机
+state_machines:
+  - name: "FulfillmentStateMachine"
+    description: "履约单状态机"
+    states:
+      - "draft"
+      - "pending_approval"
+      - "approved"
+      - "rejected"
+      - "executing"
+      - "completed"
+    transitions:
+      - from_state: "draft"
+        to_state: "pending_approval"
+        condition: "提交申请"
+      - from_state: "pending_approval"
+        to_state: "approved"
+        condition: "审批通过"
+      - from_state: "pending_approval"
+        to_state: "rejected"
+        condition: "审批拒绝"
+      - from_state: "approved"
+        to_state: "executing"
+        condition: "开始执行"
+      - from_state: "executing"
+        to_state: "completed"
+        condition: "执行完成"
+
+# 用户角色
+roles:
+  - name: "合同负责人"
+    description: "负责创建和管理合同履约"
+    permissions:
+      - "create_fulfillment"
+      - "get_fulfillment_list"
+      - "get_fulfillment_detail"
+
+  - name: "审批人"
+    description: "负责审批履约申请"
+    permissions:
+      - "approve_fulfillment"
+      - "reject_fulfillment"
+      - "get_fulfillment_list"
+      - "get_fulfillment_detail"
+
+  - name: "管理员"
+    description: "系统管理员"
+    permissions:
+      - "*"
+

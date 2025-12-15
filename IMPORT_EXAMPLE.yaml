@@ -1,0 +1,174 @@
+# PRD导入模板 - YAML格式
+# 合同履约管理系统示例
+
+product_name: '合同履约管理系统'
+description: '用于管理合同履约流程的工作流系统'
+
+# 技术栈配置
+tech_stack:
+  backend_framework: 'FastAPI'
+  backend_language: 'Python'
+  frontend_framework: 'Vue 3'
+  frontend_language: 'JavaScript'
+  state_management: 'Pinia'
+  database_orm: 'SQLAlchemy'
+  database_type: 'PostgreSQL'
+  api_style: 'REST'
+
+# Step 1: 业务实体定义
+entities:
+  - name: '合同'
+    description: '用于管理公司与客户之间的合同信息，包括合同编号、客户名称、金额等关键信息'
+    fields:
+      - name: '合同编号'
+        type: 'string'
+        description: '唯一标识合同的编号'
+        required: true
+      - name: '客户名称'
+        type: 'string'
+        description: '签订合同的客户名称'
+        required: true
+      - name: '合同金额'
+        type: 'number'
+        description: '合同的总金额'
+        required: true
+      - name: '生效日期'
+        type: 'date'
+        description: '合同生效的日期'
+        required: true
+      - name: '合同状态'
+        type: 'string'
+        description: '合同的当前状态'
+        required: true
+    business_rules:
+      - type: 'relation'
+        description: '合同必须关联有效的客户信息'
+      - type: 'constraint'
+        description: '合同金额必须大于0'
+
+  - name: '履约单'
+    description: '记录合同履约的详细信息，包括履约类型、状态、审批信息等'
+    fields:
+      - name: '履约单编号'
+        type: 'string'
+        description: '唯一标识履约单的编号'
+        required: true
+      - name: '关联合同编号'
+        type: 'string'
+        description: '关联的合同编号'
+        required: true
+      - name: '履约类型'
+        type: 'string'
+        description: '履约类型，如付款、交付'
+        required: true
+      - name: '履约金额'
+        type: 'number'
+        description: '本次履约的金额'
+        required: true
+      - name: '履约状态'
+        type: 'string'
+        description: '履约单的当前状态'
+        required: true
+      - name: '审批人'
+        type: 'string'
+        description: '负责审批的人员'
+        required: false
+      - name: '附件列表'
+        type: 'array'
+        description: '履约相关的附件文件列表'
+        required: false
+    business_rules:
+      - type: 'relation'
+        description: '履约单必须关联有效的合同'
+      - type: 'validation'
+        description: '履约金额不能超过合同金额'
+
+  - name: '审批日志'
+    description: '记录每次审批操作的详细信息，包括审批人、审批意见、审批时间等'
+    fields:
+      - name: '日志编号'
+        type: 'string'
+        description: '唯一标识日志的编号'
+        required: true
+      - name: '关联履约单编号'
+        type: 'string'
+        description: '关联的履约单编号'
+        required: true
+      - name: '审批人'
+        type: 'string'
+        description: '执行审批操作的人员'
+        required: true
+      - name: '审批操作'
+        type: 'string'
+        description: '审批操作类型，如批准、拒绝'
+        required: true
+      - name: '审批意见'
+        type: 'string'
+        description: '审批时的意见说明'
+        required: false
+      - name: '审批时间'
+        type: 'date'
+        description: '执行审批操作的时间'
+        required: true
+    business_rules:
+      - type: 'relation'
+        description: '审批日志必须关联有效的履约单'
+
+# Step 2: 用户角色定义
+roles:
+  - name: '合同负责人'
+    description: '负责创建和管理合同履约，可以提交履约申请'
+    permissions: []
+
+  - name: '审批人'
+    description: '负责审批履约申请，可以批准或拒绝'
+    permissions: []
+
+  - name: '管理员'
+    description: '系统管理员，拥有所有权限'
+    permissions: []
+
+# Step 2: 工作流状态机定义
+state_machines:
+  - name: '履约申请流程'
+    description: '履约申请从创建到完成的完整生命周期'
+    states:
+      - '草稿'
+      - '待审批'
+      - '已批准'
+      - '已拒绝'
+      - '执行中'
+      - '已完成'
+    transitions:
+      - from_state: '草稿'
+        to_state: '待审批'
+        trigger_event: '用户点击提交按钮'
+        role: '合同负责人'
+      - from_state: '待审批'
+        to_state: '已批准'
+        trigger_event: '用户点击批准按钮'
+        role: '审批人'
+      - from_state: '待审批'
+        to_state: '已拒绝'
+        trigger_event: '用户点击拒绝按钮'
+        role: '审批人'
+      - from_state: '已批准'
+        to_state: '执行中'
+        trigger_event: '开始执行履约操作'
+        role: '合同负责人'
+      - from_state: '执行中'
+        to_state: '已完成'
+        trigger_event: '履约操作完成'
+        role: '合同负责人'
+    trigger_events: []
+
+# Step 3: 系统实现（通常由系统自动生成，这里为空）
+apis: []
+ui_events: []
+data_relations: []
+
+# 步骤完成状态（系统会自动计算，这里可以手动设置）
+step_completion:
+  step1: true
+  step2: true
+  step3: false
